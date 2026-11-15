@@ -3,6 +3,9 @@ name: web-tools
 description: "【firecrawl 编排层】结构化网页抓取与内容提取。底层执行引擎为 firecrawl MCP，本 Skill 负责策略编排、批量任务调度、反爬决策。不再直接执行抓取。交互式浏览器操作请使用 browser-act。"
 tags: [web, scraping, firecrawl, orchestration]
 category: web
+version: 1.0.0
+---
+
 ---
 
 # Web Tools — firecrawl 编排层

@@ -4,6 +4,9 @@ description: 会话结束后审查同步项目文档与记忆。
 
 tags: [docs,sync,memory,cleanup]
 category: productivity
+version: 1.0.0
+---
+
 ---
 
 # 洁癖 — Knowledge Base Neat-Freak

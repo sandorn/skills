@@ -1,6 +1,7 @@
 ---
 name: browser-act
 description: "【交互式浏览器入口】Browser automation for AI agents. 底层执行引擎为 playwright MCP，本 Skill 负责交互式浏览器任务的编排。结构化网页抓取请使用 web-tools（firecrawl 编排层）。NEVER run browser-act commands directly via Bash — always invoke this skill first."
+version: 1.0.0
 allowed-tools: Bash(browser-act:*)
 metadata:
   author: BrowserAct

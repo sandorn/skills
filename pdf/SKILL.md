@@ -5,6 +5,9 @@ license: Proprietary. LICENSE.txt has complete terms
 
 tags: [pdf,document,ocr,merge,extract]
 category: document
+version: 1.0.0
+---
+t
 ---
 
 # PDF Processing Guide

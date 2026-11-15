@@ -4,6 +4,9 @@ description: Karpathy 编码准则：先想再写/简洁/外科手术/目标驱�
 tags: [coding, guidelines, karpathy, best-practices]
 category: meta
 license: MIT
+version: 1.0.0
+---
+
 ---
 
 # Karpathy Guidelines
