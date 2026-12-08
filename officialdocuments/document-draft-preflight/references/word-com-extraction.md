@@ -88,11 +88,26 @@ $word.Quit()
 `ComputeStatistics(2)` = 页数；`ComputeStatistics(3)` = 字符数。
 释放 COM 后 Word 可能残留进程，用 `Get-Process WINWORD | Stop-Process` 清理。
 
+**WPS 宿主下的两个坑**（本机实测）：
+- `$app.Name` 对 `KWPS.Application` 同样返回 **"Microsoft Word"**（兼容伪装），**不能据此判定打开的是真 Word**；本机无 MS Office，页数仍是 WPS 引擎结果。
+- 用户桌面已开多个 `wps.exe` 实例时，`Documents.Open()` 会抛 COMException「文档打开失败」——**不是文件损坏**。对策：把目标 docx 复制一份到 scratch 目录再打开副本，或直接重试；不要为此改写脚本的 ProgID 链，更不可去杀用户正在使用的 wps 进程。
+
 ---
 
 ## 三、渲染验证（目视确认版式）
 
-**不要只信 XML 检查**——`qa_docx.py` 通过后仍可能有视觉问题（行距、字体回退、层级不直观）。导出 PDF 再截图目视：
+**不要只信 XML 检查**——`qa_docx.py` 通过后仍可能有视觉问题（行距、字体回退、层级不直观）。
+
+### 首选：officecli 原生渲染（2026-12 实测，无需插件、无 COM 进程风险）
+
+```bash
+officecli view "<稿>.docx" screenshot -o "<scratch>/pv.png"   # 整页截图 → vision_analyze 目检
+officecli view "<稿>.docx" html -o "<scratch>/pv.html"        # 文本快照 → 程序化核验关键数据/边框/底纹/字体链
+```
+
+三个前提：①目标文件被 WPS 占用时 officecli 直接报「being used by another process」——先复制到 scratch 再 view；②officecli 驻留持有文件，python-docx/COM 读取前必须 `officecli close <file>`；③**页数/字数校准与交付级 PDF 不能用它替代**——`stats` 无页数、字数不含表格文本（DOM 统计非排版引擎），`view pdf` 需 exporter 插件且其分页≠WPS 分页。
+
+### 交付级/页数校准：WPS COM 导出 PDF 再截图目视：
 
 ```powershell
 # D:\TMP\mkpdf.ps1

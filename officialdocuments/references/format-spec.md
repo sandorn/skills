@@ -23,7 +23,7 @@
 | 正文 | 仿宋_GB2312 | 三号（16pt） | 19 | 首行缩进 2 字符，两端对齐 |
 | 附件说明 | 仿宋_GB2312 | 三号（16pt） | — | 正文下空一行，左空二字 |
 | 附件标识 | 黑体 | 三号（16pt） | — | 顶格，版心左上角第一行 |
-| 页码 | 宋体（半角） | 四号（14pt） | — | 一字线，距版心下边缘 2mm；脚本暂不自动加页码 |
+| 页码 | 宋体（半角） | 四号（14pt） | — | 一字线，距版心下边缘 2mm；`gb_gongwen.py` 不写 footer，**后处理脚本必须补页码域** |
 
 ## 标题序号
 
@@ -34,6 +34,30 @@
 - 三级标题：`1．2．3．……`
 
 同级标题自动递增，遇到上级标题时下级计数器归零。调用 `generate(parts, output)` 时，标题文本中不要写编号；命令行从 Markdown 读取时，如原文已带编号，脚本会识别并去掉编号后重新统一编号。
+
+## 附件说明
+
+多个附件必须分行编排，且续行序号与首行序号对齐（GB/T 9704「与上一行附件名称的首字对齐」）。Markdown 里写成一行 `附件：1.××；2.××`，由后处理脚本落版式：
+
+- **单段落 + `<w:br/>` 分行**，不要拆成多个段落。拆段后以 `2.` 开头的独立段落会被 `qa_docx.py` 的「三级编号跨节重置」判为阻断项（编号未从 1 起）。
+- `w:ind` 设 `left=1600` `hanging=960`（三号字 1 全角 = 320 twips）：首行自 640（左空二字）起排 `附件：1.××`，换行后续行自 1600 起排 `2.××`，序号上下对齐。「附件：」三字宽 = 960。
+- 附件名称后不加标点；末项的分号要清掉（脚本 `rstrip("。；;")`）。
+- 位置：正文之下、成文日期之上，与正文空一行。
+
+落法（在 `w:ind` 改写后，把除首项外的每项追加成一个 run）：
+
+```python
+items = [s.strip().rstrip("。；;") for s in txt[len("附件："):].split("；") if s.strip()]
+# pPr 内原 <w:ind w:firstLine="640"/> 换成 <w:ind w:left="1600" w:hanging="960"/>
+# 首 run 文字改为 "附件：" + items[0]；其余每项各追加一个 run：
+for it in items[1:]:
+    r = etree.SubElement(p, f"{{{W}}}r")      # 复制首 run 的 rPr 保持字体一致
+    r.append(etree.fromstring(etree.tostring(rpr)))
+    etree.SubElement(r, f"{{{W}}}br")         # 换行 → 续行自 left=1600 起排
+    t = etree.SubElement(r, f"{{{W}}}t")
+    t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+    t.text = it
+```
 
 ## 落款
 
@@ -79,9 +103,9 @@ python ~/.cc-switch/skills/officialdocuments/scripts/gb_gongwen.py \
 
 ## 生成后验证（交付质量门）
 
-每次生成 `.docx` 后必须验证以下 8 项，缺一不可。用户要求"可报送专业版式"时，**8 项全部通过才算合格**，任一项不通过必须返工。
+每次生成 `.docx` 后必须验证以下 10 项，缺一不可。用户要求"可报送专业版式"时，**10 项全部通过才算合格**，任一项不通过必须返工。
 
-### 8 项必验清单
+### 10 项必验清单
 
 | # | 验证项 | 标准 | 验证方法 |
 |---|--------|------|----------|
@@ -93,6 +117,8 @@ python ~/.cc-switch/skills/officialdocuments/scripts/gb_gongwen.py \
 | 6 | 段落版式 | 首行缩进 2 字符，固定 30 磅行距 | 查 `<w:ind w:firstLine="640"/>` 和 `<w:spacing w:line="600" w:lineRule="exact"/>` |
 | 7 | 内容完整性 | 标题、各级标题、正文关键段落均完整写入，落款署名与日期存在 | 不能只验证文件存在，须在 `word/document.xml` 中 grep 关键文本片段 |
 | 8 | 产物报告 | 输出路径、文件大小、XML 样式检查结果在最终回复中说明 | 回复格式参见下方"验证报告模板" |
+| 9 | 页码 | 每页页脚有页码（引擎不产出，须后处理挂 footer） | 查 `word/document.xml` 的 `sectPr` 是否含 `<w:footerReference>`，`word/footer*.xml` 是否含 `PAGE` 域 |
+| 10 | 附件说明 | 多个附件逐行起排、序号上下对齐、名称后无标点 | 查该段 `w:ind` 的 `left`/`hanging` 与 `<w:br/>` 计数（= 附件项数 − 1） |
 
 ### 验证方法
 
@@ -105,7 +131,7 @@ unzip -p 输出.docx word/document.xml | grep -o 'w:firstLine="[^"]*"'
 unzip -p 输出.docx word/document.xml | grep -o 'w:top="[^"]*"'
 ```
 
-正式报送前须人工打开 Word 检查分页、图片、落款和页码。脚本暂不自动添加页码。
+正式报送前须人工打开 Word 检查分页、图片、落款和页码。页码由后处理脚本挂 footer 域补齐，缺页码视为版式不合格。
 
 ### 验证报告模板
 
