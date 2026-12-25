@@ -109,8 +109,8 @@ ART_RE = re.compile(r"^第[一二三四五六七八九十]+条")
 
 ## 参考
 
-- `officialdocuments/references/docx-md-structure-mapping.md` — 条标式↔章条式转换的层面对应关系
-- `officialdocuments/references/errors.md` 缺陷4 — `cn_num()` >10 编号修复
-- `officialdocuments/references/manual-edit-qc.md` — 用户手工编辑 docx 后恢复版式的检测流程
-- `officialdocuments/scripts/gb_gongwen.py` — 排版引擎源码
-- `officialdocuments/scripts/qa_docx.py` — 质检工具
+- `officialdocuments` → `references/docx-md-structure-mapping.md`（载入：`skill_view('officialdocuments', 'references/docx-md-structure-mapping.md')`）— 条标式↔章条式层面对应
+- `officialdocuments` → `references/errors.md` 缺陷4（载入：`skill_view('officialdocuments', 'references/errors.md')`）— `cn_num()` >10 编号修复
+- `officialdocuments` → `references/manual-edit-qc.md`（载入：`skill_view('officialdocuments', 'references/manual-edit-qc.md')`）— 手工编辑后版式恢复检测
+- `officialdocuments` → `scripts/gb_gongwen.py`（按需用文件工具读原文件，不在本 skill 内）— 排版引擎源码
+- `officialdocuments` → `scripts/qa_docx.py`（同上）— 质检工具
