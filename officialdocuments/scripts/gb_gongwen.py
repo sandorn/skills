@@ -342,7 +342,10 @@ def _make_sign(entry: tuple) -> list[str]:
 
     lines.append(
         f'    <w:p>'
-        f'<w:pPr><w:pStyle w:val="19"/><w:jc w:val="center"/><w:ind w:left="{left_indent}"/>'
+        f'<w:pPr><w:pStyle w:val="19"/><w:jc w:val="center"/>'
+        # 显式写 firstLine=0/firstLineChars=0：WPS 手改重存会把首行缩进从段落提升进「公文：正文」
+        # 样式，落款段只余 left 缩进时会继承 2 字首行缩进，机关署名与日期中心错开 1 字（实测 16pt）。
+        f'<w:ind w:left="{left_indent}" w:firstLine="0" w:firstLineChars="0"/>'
         f'<w:spacing w:line="{LINE_SPACING}" w:lineRule="exact"/></w:pPr>'
         f'<w:r><w:t xml:space="preserve">{_esc(name)}</w:t><w:br/><w:t xml:space="preserve">{_esc(date)}</w:t></w:r>'
         f'</w:p>'

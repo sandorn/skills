@@ -25,20 +25,43 @@ from xml.etree import ElementTree as ET
 # 页面标准（单位 twips，参照 gb_gongwen.py PAGE 常量）
 PAGE_SPEC = {"top": "2098", "bottom": "1985", "left": "1588", "right": "1474"}
 
-# 样式标准
-# id 为 gb_gongwen.py 生成文档的固有 styleId；aliases 为跨模板的样式名候选
-# （宏产物用「公文标题/公文1级/…」命名，ID 体系也不同，必须按名定位）。
+# 样式命名规范（唯一真相源）
+# 标准名 = gb_gongwen.py 的 STYLES（WPS、宏产物、存量文件一律向它归并）：
+#   13 公文：标题 / 14 公文：一级标题 / 15 公文：二级标题 / 16 公文：三级标题 / 19 公文：正文
+# 定位一律走「样式名归一化 → key」，styleId 只作最后兜底：
+# WPS 手改重存会重排 styleId（13→4、19→8…），但保留样式名，故按名定位才稳。
 STYLE_SPEC = {
-    "13": {"name": "标题", "font": "方正小标宋简体", "sz": "44", "bold": False,
-           "aliases": ("标题", "公文标题", "文件标题", "Title", "heading 1")},
-    "14": {"name": "一级标题", "font": "黑体", "sz": "32", "bold": False,
-           "aliases": ("一级标题", "公文1级", "一级标题（一）", "heading 2")},
-    "15": {"name": "二级标题", "font": "楷体_GB2312", "sz": "32", "bold": False,
-           "aliases": ("二级标题", "公文2级", "heading 3")},
-    "16": {"name": "三级标题", "font": "仿宋_GB2312", "sz": "32", "bold": True,
-           "aliases": ("三级标题", "公文3级", "heading 4")},
-    "19": {"name": "正文", "font": "仿宋_GB2312", "sz": "32", "bold": False,
-           "aliases": ("正文", "公文正文", "Normal", "Body Text")},
+    "13": {"name": "标题", "key": "title", "font": "方正小标宋简体", "sz": "44", "bold": False},
+    "14": {"name": "一级标题", "key": "h1", "font": "黑体", "sz": "32", "bold": False},
+    "15": {"name": "二级标题", "key": "h2", "font": "楷体_GB2312", "sz": "32", "bold": False},
+    "16": {"name": "三级标题", "key": "h3", "font": "仿宋_GB2312", "sz": "32", "bold": True},
+    "19": {"name": "正文", "key": "body", "font": "仿宋_GB2312", "sz": "32", "bold": False},
+}
+
+# 样式名 → 标准 key 的映射表（公文族）。新增变体只在本表加一行，不再往 STYLE_SPEC 堆 alias。
+# 名称先做归一化（去空格/全角符号、去「公文」前缀）再查表，见 _style_key()。
+# 注意：这里只收公文族命名。Word 内置的 heading 1/Title/Normal/Body Text 属另一套语义
+# （带大纲级别、目录依赖），既不参与「统一改名」，也不进本表——只在 qa 匹配时作兜底。
+STYLE_NAME_MAP = {
+    "标题": "title", "公文标题": "title", "文件标题": "title",
+    "一级标题": "h1", "公文1级": "h1", "1级": "h1", "1级标题": "h1", "一级标题(一)": "h1",
+    "二级标题": "h2", "公文2级": "h2", "2级": "h2", "2级标题": "h2",
+    "三级标题": "h3", "公文3级": "h3", "3级": "h3", "3级标题": "h3",
+    "四级标题": "h4", "公文4级": "h4", "4级": "h4", "4级标题": "h4",
+    "正文": "body", "公文正文": "body",
+}
+
+# Word 内置样式名的兜底映射（仅 qa 定位用，绝不用于改名）
+STYLE_WORD_FALLBACK = {
+    "title": "title", "heading1": "title",
+    "heading2": "h1", "heading3": "h2", "heading4": "h3",
+    "normal": "body", "bodytext": "body",
+}
+
+# 标准名（供 normalize_style_names.py 与文档使用）
+STYLE_CANON = {
+    "title": "公文：标题", "h1": "公文：一级标题", "h2": "公文：二级标题",
+    "h3": "公文：三级标题", "h4": "公文：四级标题", "body": "公文：正文",
 }
 
 # 段落版式标准
@@ -274,23 +297,55 @@ def _check_page(docx_path: Path) -> dict:
         return {"pass": False, "detail": f"检查异常: {e}", "actual": {}}
 
 
-def _find_style_id(spec: dict, fallback: str, styles: dict) -> str:
-    """按样式名/别名定位实际 styleId；找不到时回退硬编码 ID。
+def _style_key(name: str) -> str:
+    """公文族样式名归一化：去全角符号/空白、去「公文」前缀后查 STYLE_NAME_MAP。
 
-    跨模板兼容：gb_gongwen 产物用「标题/一级标题/…」+ 13/14/15/19，
-    Normal.dotm 宏产物用「公文标题/公文1级/…」+ 18/13/15/16。
+    归一化后「公文：标题」「公文标题」「标题」「公文1级」「公文：一级标题」等变体
+    收敛到同一 key，新增变体只需在 STYLE_NAME_MAP 加一行（唯一命名真相源）。
+    返回空串表示不是公文族样式名（Word 内置 heading/Normal 等由 _word_key 兜底）。
     """
-    by_name: dict[str, str] = {}
+    s = (name or "").strip().lower()
+    s = s.replace("：", "").replace(":", "").replace("　", "")
+    s = re.sub(r"\s+", "", s)
+    s = s.replace("（", "(").replace("）", ")")
+    s = re.sub(r"^(单位)?(公司)?公文", "", s)
+    return STYLE_NAME_MAP.get(s, "")
+
+
+def _word_key(name: str) -> str:
+    """Word 内置样式名（heading 1/Title/Normal/Body Text）→ 公文 key，仅作匹配兜底。"""
+    s = (name or "").strip().lower()
+    s = re.sub(r"\s+", "", s)
+    return STYLE_WORD_FALLBACK.get(s, "")
+
+
+def _find_style_id(spec: dict, fallback: str, styles: dict) -> str:
+    """按样式名归一化后的 key 定位实际 styleId；找不到时回退硬编码 ID。
+
+    两级匹配：先公文族（gb_gongwen 产物与 WPS 手改重存产物都叫「公文：X」，
+    ID 可能被重排；宏产物叫「公文标题/公文1级/…」），命中多个时按优先级取
+    标准名「公文：X」> 其它变体；公文族全无命中才退到 Word 内置样式（Normal 等）。
+    """
+    key = spec.get("key", "")
+    if not key:
+        return fallback
+    best: tuple[int, str] | None = None
     for sid, info in styles.items():
         if sid.startswith("__") or not isinstance(info, dict):
             continue
-        nm = (info.get("name") or "").strip().lower()
-        if nm:
-            by_name.setdefault(nm, sid)
-    for alias in spec.get("aliases", ()):
-        hit = by_name.get(alias.lower())
-        if hit:
-            return hit
+        nm = (info.get("name") or "").strip()
+        if _style_key(nm) != key:
+            continue
+        rank = 0 if nm.startswith("公文：") else 1
+        if best is None or rank < best[0]:
+            best = (rank, sid)
+    if best is not None:
+        return best[1]
+    for sid, info in styles.items():
+        if sid.startswith("__") or not isinstance(info, dict):
+            continue
+        if _word_key(info.get("name") or "") == key:
+            return sid
     return fallback
 
 
