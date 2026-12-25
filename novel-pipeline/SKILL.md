@@ -204,10 +204,9 @@ Hook 脚本（被 polish_chapter.py 调用，无独立入口）：
 
 ## 环境重建
 
-本 skill 不再常驻 `.venv`（45MB 可再生件，已从真相源剔除）。首次使用：
+本 skill 不再常驻 `.venv`（45MB 可再生件，已从真相源剔除）。但 `scripts/mcp_utils.py` 的 `pipeline_python()` 和 `config.yaml` 里 `mcp_servers.novel-doubao/deepseek.command` 都硬指向 `.venv/Scripts/python.exe`（缺了不会回退 sys.executable），所以启用网文 MCP 前必须先重建。本机 pip 被 PEP668 拒，只能走 uv：
 
 ```bash
 cd ~/.cc-switch/skills/novel-pipeline
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
+uv venv .venv && uv pip install -r requirements.txt
 ```
