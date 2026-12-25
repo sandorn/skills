@@ -201,3 +201,13 @@ Hook 脚本（被 polish_chapter.py 调用，无独立入口）：
 | MCP 集成详细说明 | `references/mcp-integration-guide.md` |
 | 故障排查手册 | `references/troubleshooting.md` |
 | 网文写作技巧（DeepSeek 出稿参考）| `references/webnovel_triggers.md` |
+
+## 环境重建
+
+本 skill 不再常驻 `.venv`（45MB 可再生件，已从真相源剔除）。首次使用：
+
+```bash
+cd ~/.cc-switch/skills/novel-pipeline
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+```
