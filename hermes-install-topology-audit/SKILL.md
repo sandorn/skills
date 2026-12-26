@@ -1,7 +1,7 @@
 ---
 name: hermes-install-topology-audit
 description: Hermes 多安装形态盘点、升级目标定位、共享依赖解耦与磁盘回收 —— 当机器上并存多个 Hermes 实体（Desktop CN 运行时 / CLI 源码树 / 旧 Web UI 运行时 / Junction 别名）时，判定「我究竟跑在哪一套」「该升级哪一个」「哪些是可回收的废弃飞溅」「删除前要解耦哪些共享消费者」。适用于"升级你自己"、"Hermes 版本是多少"、"我是不是最新版"、"hermes update 说不支持"、"清理废弃文件"、"磁盘占用排查"、"这个目录还能删吗"、"为某服务建独立 venv"、"删了会不会影响别的服务"类任务。
-version: 1.9.0
+version: 1.10.0
 author: Sandhill
 platforms: [windows]
 metadata:
@@ -707,7 +707,7 @@ Get-ChildItem "$H\skills" -Recurse -Directory -Force | Where-Object { $_.LinkTyp
    - **实体副本会藏在软链机制之外**：`~/.copilot/skills/officecli/` 是真实目录（LinkType 为空），仅 1 个 SKILL.md，SHA256 与真相源逐字节相同——暂未漂移但不受保护。判据 = LinkType 为空 + 与真相源逐文件哈希比对；处置属客户端接入决策，先问用户再动（2026-10-21 用户已选「重链到真相源」，12 条全部重建并复核，见要点 9）。
    - **静态 config 指对 venv ≠ 代码层锁死**：`novel-pipeline/scripts/mcp_utils.py` 的 `register_mcp` 与手动引导原用 `sys.executable`，系统 Python 触发自动注册会注册出错解释器（该函数被 polish_chapter.py / generate_draft_range.py 实际调用）。已修（#98）：新增 `pipeline_python()` 强制解析自带 `.venv` 解释器（nt→Scripts/python.exe、posix→bin/python），缺失即报错中止、不回退。**迁移运行时后要 grep skill 脚本里的 `sys.executable` 与硬编码路径，不能只查 config**。
    - **文档漂移与 db 孤儿一并清**：全库 grep `.agents|Python313|.hermes 路径` 只修活动文档（CHANGELOG 类历史记录不改写），命中 5 个已修（deployment-guide 重写、hermes-skill-standards、officialdocuments×2、style-transfer）；cc-switch.db 里 codex 的 `.agents` 孤儿项目段清除手法 = 只读 dry-run 定位 TOML 段行界 → 确认 cc-switch 进程未运行 → 备份 → 事务 UPDATE → 重开库 PRAGMA integrity_check + 兄弟段/行数断言 → 回滚副本留 `cc-switch/backups/` → 全活动表复查引用清零。
-9. **（重链执行 SOP，2026-10-21 实测）死链重指与实体副本转软链**：①先跑 `scripts/audit-skill-links.ps1` 全客户端摸底（good/dead/mispointed/entity 一次汇总），重链后复跑核验；②实体副本转软链过双门槛——文件清单数一致 + 逐文件 SHA256 相同，否则先报告用户、diff 漂移；③删链只删链接本体（PowerShell `Get-Item <链> -Force` 再 `.Delete()`——只摘 reparse 条目、不溯源目标；⚠️ **从 git-bash 调 `cmd //c rmdir` 实测只回显 cmd banner、命令根本不执行**，且删完 `[ -e $link ]` 因跟随链接会假报「已消失」，判存在要用 `[ -L ]` 或 `Get-Item -Force`），建链 SymbolicLink 优先、权限不足回退 Junction（`mklink /J`）；④逐条回验两件事：`SKILL.md` 经链可达 + 链 Target 指向真相源；⑤复核脚本要**逐子项枚举**（`Get-ChildItem $dir -Force` 后逐个打印），别靠管道聚合输出——本轮聚合输出曾假象漏掉整个 Copilot 目录、并对同一 Target 误报「repeats」。完整手册（含四客户端拓扑基线表与真相源 git 双推维护）见 `references/symlink-fanout-relink.md`；cc-switch.db 类工具配置库的外科手术见 `references/config-db-surgery.md`。
+9. **（重链执行 SOP，2026-10-21 实测）死链重指与实体副本转软链**：①先跑 `scripts/audit-skill-links.ps1` 全客户端摸底（good/dead/mispointed/entity 一次汇总），重链后复跑核验；②实体副本转软链过双门槛——文件清单数一致 + 逐文件 SHA256 相同，否则先报告用户、diff 漂移；③删链只删链接本体（PowerShell `Get-Item <链> -Force` 再 `.Delete()`——只摘 reparse 条目、不溯源目标；⚠️ **从 git-bash 调 `cmd //c rmdir` 实测只回显 cmd banner、命令根本不执行**，且删完 `[ -e $link ]` 因跟随链接会假报「已消失」，判存在要用 `[ -L ]` 或 `Get-Item -Force`），建链 SymbolicLink 优先、权限不足回退 Junction（`mklink /J`）；④逐条回验两件事：`SKILL.md` 经链可达 + 链 Target 指向真相源；⑤复核脚本要**逐子项枚举**（`Get-ChildItem $dir -Force` 后逐个打印），别靠管道聚合输出——本轮聚合输出曾假象漏掉整个 Copilot 目录、并对同一 Target 误报「repeats」；⑥**删 skill 的收尾必须清运行台账**：`<hermes>/skills/.usage.json` 是按 skill name 存键的台账（`created_at/state/use_count/pinned`），删实体、删链之后该键**不会自动消失**，会留下 `state: "active"` 指向不存在目录的死条目（实测删完仍残一条，靠它才被抓出）。正解：`json.load` → `d.pop('<name>')` → 同目录临时件 `os.replace` 回写 → 隔几秒复读确认没被活着的写入方还原；验收命令是**扫整个 hermes 家** `grep -rI '<name>' "$LOCALAPPDATA/hermes"`，只剩 `logs/` 才算干净——只 `ls` skills 各端目录会漏掉台账这一层。完整手册（含四客户端拓扑基线表与真相源 git 双推维护）见 `references/symlink-fanout-relink.md`；cc-switch.db 类工具配置库的外科手术见 `references/config-db-surgery.md`。
 
 完整原始证据（全部链接条目、漂移文件清单、cc-switch 结构与 live-state、同轮版本线/doctor 取证）见 `references/skills-symlink-topology-2026-10.md`。
 

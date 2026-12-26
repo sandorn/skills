@@ -69,7 +69,7 @@ tags: [docx, doc, word, com, 公文, 原地修改, python-docx, uv]
 
 ## 旧版 `.doc`（97-2003 二进制）的就地修改
 
-`read_file` **读不了 `.doc`**（报 `Cannot read binary file`）；本机无 MS Office，Python 侧除 pywin32 外不宜再加依赖。**改 `.doc` 全程走 WPS/Word COM**，不转中间格式、不换扩展名：
+`read_file` **读不了 `.doc`**（报 `Cannot read binary file`）；本机 Word COM 运行时被 WPS 接管（见下文「本机 Word 入口其实是 WPS」——机器上装了 MS Office 但拿不到实例），Python 侧除 pywin32 外不宜再加依赖。**改 `.doc` 全程走 WPS/Word COM**，不转中间格式、不换扩展名：
 
 ```bash
 uv run --with pywin32 python script.py     # wc.Dispatch("Word.Application")
@@ -755,7 +755,7 @@ engine 的 13/14/15/16/19 只在 gb_gongwen 产物里成立——**WPS 手改重
 
 仅当用户明确要求出预览、或首次交付新建 docx 时执行：
 
-1. **WPS COM 导 PDF**（本机无 MS Office，用 `KWPS.Application`，见 `references/word-com-extraction.md` 的 PowerShell 落地写法）：
+1. **WPS COM 导 PDF**（COM 运行时被 WPS 接管，一律用 `KWPS.Application`，见 `references/word-com-extraction.md` 的 PowerShell 落地写法）：
    ```powershell
    $app = New-Object -ComObject KWPS.Application
    $app.Visible = $false
